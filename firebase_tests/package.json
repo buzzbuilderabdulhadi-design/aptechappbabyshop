@@ -1,0 +1,11 @@
+{
+  "name": "babyshophub-firebase-rules-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test --test-timeout=20000 security_rules.test.cjs"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^10.14.1"
+  }
+}

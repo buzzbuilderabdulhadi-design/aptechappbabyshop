@@ -1,0 +1,30 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null && request.auth.token.disabled != true;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+    function isImage() {
+      return request.resource.contentType.matches('image/.*')
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+    }
+    function validProductImageSize() {
+      return request.resource.size < 5 * 1024 * 1024; // 5MB
+    }
+
+    // Product images: authenticated read, admin-only create/update/delete with strict validation.
+    match /product_images/{imageId} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin() && isImage() && validProductImageSize();
+      allow delete: if isAdmin();
+    }
+
+    // Deny everything else (including nested paths and unknown user files).
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

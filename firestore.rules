@@ -1,0 +1,150 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.disabled != true;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function isNonEmptyString(v, max) {
+      return v is string && v.size() > 0 && v.size() <= max;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.role == 'user'
+        && request.resource.data.email is string
+        && request.resource.data.name is string
+        && (!('disabled' in request.resource.data) || request.resource.data.disabled == false);
+      allow update: if isAdmin() || (
+        isOwner(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'disabled', 'email', 'createdAt'])
+      );
+      allow delete: if isAdmin();
+
+      match /cartItems/{itemId} {
+        allow read, delete: if isOwner(uid) || isAdmin();
+        allow create, update: if (isOwner(uid) || isAdmin())
+          && request.resource.data.productId == itemId
+          && request.resource.data.name is string
+          && request.resource.data.quantity is int
+          && request.resource.data.quantity >= 1
+          && request.resource.data.quantity <= 99
+          && request.resource.data.price is number
+          && request.resource.data.price >= 0
+          && request.resource.data.stock is int
+          && request.resource.data.stock >= 0;
+      }
+
+      match /addresses/{addressId} {
+        allow read, delete: if isOwner(uid) || isAdmin();
+        allow create, update: if (isOwner(uid) || isAdmin())
+          && isNonEmptyString(request.resource.data.label, 50)
+          && isNonEmptyString(request.resource.data.line1, 120)
+          && isNonEmptyString(request.resource.data.city, 80)
+          && isNonEmptyString(request.resource.data.state, 80)
+          && isNonEmptyString(request.resource.data.postalCode, 20)
+          && isNonEmptyString(request.resource.data.phone, 30);
+      }
+
+      match /paymentMethods/{methodId} {
+        allow read, delete: if isOwner(uid) || isAdmin();
+        allow create, update: if (isOwner(uid) || isAdmin())
+          && isNonEmptyString(request.resource.data.type, 40)
+          && isNonEmptyString(request.resource.data.label, 60)
+          && request.resource.data.last4 is string
+          && request.resource.data.last4.size() <= 4
+          && !('cardNumber' in request.resource.data)
+          && !('cvv' in request.resource.data);
+      }
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+
+      match /reviews/{reviewUserId} {
+        allow read: if true;
+        allow create: if signedIn() && request.auth.uid == reviewUserId
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.productId == productId
+          && request.resource.data.rating is number
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && request.resource.data.comment is string
+          && request.resource.data.comment.size() >= 3
+          && request.resource.data.comment.size() <= 1000
+          && isNonEmptyString(request.resource.data.userName, 80);
+        allow update: if signedIn() && request.auth.uid == reviewUserId
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.productId == productId
+          && request.resource.data.rating is number
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && request.resource.data.comment is string
+          && request.resource.data.comment.size() >= 3
+          && request.resource.data.comment.size() <= 1000;
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == reviewUserId);
+      }
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /sellers/{sellerId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+
+      match /ratings/{ratingUserId} {
+        allow read: if true;
+        allow create: if signedIn() && request.auth.uid == ratingUserId
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.sellerId == sellerId
+          && request.resource.data.rating is number
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && request.resource.data.comment is string
+          && request.resource.data.comment.size() <= 1000;
+        allow update: if signedIn() && request.auth.uid == ratingUserId
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.sellerId == sellerId
+          && request.resource.data.rating is number
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == ratingUserId);
+      }
+    }
+
+    // Orders are created by trusted Cloud Functions. Admin may update status only.
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if false;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status in ['Pending','Confirmed','Packed','Shipped','Out for Delivery','Delivered','Cancelled'];
+      allow delete: if isAdmin();
+    }
+
+    match /support_requests/{requestId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'Open'
+        && isNonEmptyString(request.resource.data.subject, 120)
+        && isNonEmptyString(request.resource.data.message, 2000);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminResponse', 'updatedAt'])
+        && request.resource.data.status in ['Open', 'In Progress', 'Resolved'];
+      allow delete: if isAdmin();
+    }
+  }
+}
