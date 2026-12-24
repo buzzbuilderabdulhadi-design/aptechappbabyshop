@@ -55,39 +55,45 @@ class AppNetworkImage extends StatelessWidget {
   final BorderRadius? borderRadius;
   const AppNetworkImage({super.key, required this.url, this.width, this.height, this.fit = BoxFit.cover, this.borderRadius});
 
+  Widget _placeholder(IconData icon) => Container(
+        width: width,
+        height: height,
+        color: const Color(0xFFF2F4F4),
+        alignment: Alignment.center,
+        child: Icon(icon, color: const Color(0xFF9AA7A7), size: 32),
+      );
+
+  Widget _loading() => Container(
+        width: width,
+        height: height,
+        color: const Color(0xFFF7F8F8),
+        alignment: Alignment.center,
+        child: const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final image = url.isEmpty
-        ? Container(
-            width: width,
-            height: height,
-            color: const Color(0xFFF2F4F4),
-            alignment: Alignment.center,
-            child: const Icon(Icons.image_outlined, color: Color(0xFF9AA7A7), size: 32),
-          )
-        : Image.network(
-            url,
-            width: width,
-            height: height,
-            fit: fit,
-            errorBuilder: (context, error, stackTrace) => Container(
-              width: width,
-              height: height,
-              color: const Color(0xFFF2F4F4),
-              alignment: Alignment.center,
-              child: const Icon(Icons.broken_image_outlined, color: Color(0xFF9AA7A7)),
-            ),
-            loadingBuilder: (context, child, progress) {
-              if (progress == null) return child;
-              return Container(
-                width: width,
-                height: height,
-                color: const Color(0xFFF7F8F8),
-                alignment: Alignment.center,
-                child: const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)),
-              );
-            },
-          );
+    final Widget image;
+    if (url.isEmpty) {
+      image = _placeholder(Icons.image_outlined);
+    } else if (url.startsWith('assets/')) {
+      image = Image.asset(
+        url,
+        width: width,
+        height: height,
+        fit: fit,
+        errorBuilder: (context, error, stackTrace) => _placeholder(Icons.broken_image_outlined),
+      );
+    } else {
+      image = Image.network(
+        url,
+        width: width,
+        height: height,
+        fit: fit,
+        errorBuilder: (context, error, stackTrace) => _placeholder(Icons.broken_image_outlined),
+        loadingBuilder: (context, child, progress) => progress == null ? child : _loading(),
+      );
+    }
     if (borderRadius != null) return ClipRRect(borderRadius: borderRadius!, child: image);
     return image;
   }

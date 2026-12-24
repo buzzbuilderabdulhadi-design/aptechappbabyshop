@@ -3,6 +3,7 @@ import "../../core/constants.dart";
 import "../../core/utils.dart";
 import "../../models/app_user.dart";
 import "../../models/product.dart";
+import "../../services/cart_service.dart";
 import "../../services/product_service.dart";
 import "../../widgets/common_widgets.dart";
 import "../../widgets/product_card.dart";
@@ -13,7 +14,8 @@ import "../products/product_list_screen.dart";
 class HomeTab extends StatefulWidget {
   final AppUser user;
   final ProductService? productService;
-  const HomeTab({super.key, required this.user, this.productService});
+  final CartService? cartService;
+  const HomeTab({super.key, required this.user, this.productService, this.cartService});
 
   @override
   State<HomeTab> createState() => _HomeTabState();
@@ -51,6 +53,15 @@ class _HomeTabState extends State<HomeTab> {
 
   void _openCategory(String category) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => ProductListScreen(category: category)));
+  }
+
+  Future<void> _addToCart(Product product) async {
+    try {
+      await (widget.cartService ?? CartService()).addToCart(uid: widget.user.id, product: product);
+      if (mounted) showAppSnackBar(context, "${product.name} added to cart.");
+    } catch (e) {
+      if (mounted) showAppSnackBar(context, e.toString().replaceFirst("Exception: ", ""), error: true);
+    }
   }
 
   @override
@@ -119,20 +130,20 @@ class _HomeTabState extends State<HomeTab> {
             if (_query.trim().isNotEmpty) ...[
               SectionHeader(title: "Search results", actionLabel: "Open", onAction: _openSearch),
               const SizedBox(height: 10),
-              _ProductHorizontalList(stream: _productService.watchProducts(search: _query)),
+              _ProductHorizontalList(stream: _productService.watchProducts(search: _query), onAddToCart: _addToCart),
               const SizedBox(height: 22),
             ],
             SectionHeader(title: "Featured products", actionLabel: "View all", onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProductListScreen(featuredOnly: true)))),
             const SizedBox(height: 10),
-            _ProductHorizontalList(stream: _productService.watchFeatured()),
+            _ProductHorizontalList(stream: _productService.watchFeatured(), onAddToCart: _addToCart),
             const SizedBox(height: 22),
             SectionHeader(title: "New arrivals", actionLabel: "View all", onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProductListScreen()))),
             const SizedBox(height: 10),
-            _ProductHorizontalList(stream: _productService.watchProducts()),
+            _ProductHorizontalList(stream: _productService.watchProducts(), onAddToCart: _addToCart),
             const SizedBox(height: 22),
             SectionHeader(title: "Popular picks", actionLabel: "View all", onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProductListScreen(popularOnly: true)))),
             const SizedBox(height: 10),
-            _ProductHorizontalList(stream: _productService.watchPopular()),
+            _ProductHorizontalList(stream: _productService.watchPopular(), onAddToCart: _addToCart),
           ],
         ),
       ),
@@ -157,7 +168,8 @@ class _HomeTabState extends State<HomeTab> {
 
 class _ProductHorizontalList extends StatelessWidget {
   final Stream<List<Product>> stream;
-  const _ProductHorizontalList({required this.stream});
+  final Future<void> Function(Product)? onAddToCart;
+  const _ProductHorizontalList({required this.stream, this.onAddToCart});
 
   @override
   Widget build(BuildContext context) {
@@ -191,6 +203,7 @@ class _ProductHorizontalList extends StatelessWidget {
                   rating: p.averageRating,
                   subtitle: p.brand,
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailScreen(productId: p.id))),
+                  onAddToCart: onAddToCart == null ? null : () => onAddToCart!(p),
                 ),
               );
             },

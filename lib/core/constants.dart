@@ -15,7 +15,7 @@ class AppColors {
 
 class AppConstants {
   static const String appName = 'BabyShopHub';
-  static const String currencySymbol = r'$';
+  static const String currencySymbol = 'Rs.';
   static const List<String> categories = [
     'Diapers',
     'Baby Food',

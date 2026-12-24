@@ -2,6 +2,8 @@ import "package:flutter/material.dart";
 import "../../core/constants.dart";
 import "../../core/utils.dart";
 import "../../models/product.dart";
+import "../../services/auth_service.dart";
+import "../../services/cart_service.dart";
 import "../../services/product_service.dart";
 import "../../widgets/common_widgets.dart";
 import "../../widgets/product_card.dart";
@@ -13,7 +15,10 @@ class ProductListScreen extends StatefulWidget {
   final bool featuredOnly;
   final bool popularOnly;
   final ProductService? productService;
-  const ProductListScreen({super.key, this.category, this.initialQuery, this.featuredOnly = false, this.popularOnly = false, this.productService});
+  final CartService? cartService;
+  final AuthService? authService;
+  final String? userId;
+  const ProductListScreen({super.key, this.category, this.initialQuery, this.featuredOnly = false, this.popularOnly = false, this.productService, this.cartService, this.authService, this.userId});
 
   @override
   State<ProductListScreen> createState() => _ProductListScreenState();
@@ -44,6 +49,24 @@ class _ProductListScreenState extends State<ProductListScreen> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _addToCart(Product product) async {
+    String? uid = widget.userId;
+    if (uid == null) {
+      try { uid = (widget.authService ?? AuthService()).auth.currentUser?.uid; } catch (_) {}
+    }
+    if (uid == null) {
+      if (mounted) showAppSnackBar(context, "Please sign in to add items to your cart.", error: true);
+      return;
+    }
+    try {
+      final cart = widget.cartService ?? CartService();
+      await cart.addToCart(uid: uid, product: product);
+      if (mounted) showAppSnackBar(context, "${product.name} added to cart.");
+    } catch (e) {
+      if (mounted) showAppSnackBar(context, e.toString().replaceFirst("Exception: ", ""), error: true);
+    }
   }
 
   @override
@@ -138,6 +161,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
                       rating: p.averageRating,
                       subtitle: p.brand,
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailScreen(productId: p.id))),
+                      onAddToCart: () => _addToCart(p),
                     );
                   },
                 );

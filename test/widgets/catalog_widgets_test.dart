@@ -35,9 +35,9 @@ AppUser _user() => const AppUser(id: 'u1', name: 'Jane Doe', email: 'jane@exampl
 void main() {
   testWidgets('ProductCard renders product and handles tap', (tester) async {
     var tapped = false;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ProductCard(name: 'Baby Toy', price: r'$12.50', imageUrl: '', rating: 4.5, subtitle: 'Brand', onTap: () => tapped = true))));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ProductCard(name: 'Baby Toy', price: 'Rs. 12.50', imageUrl: '', rating: 4.5, subtitle: 'Brand', onTap: () => tapped = true))));
     expect(find.text('Baby Toy'), findsOneWidget);
-    expect(find.text(r'$12.50'), findsOneWidget);
+    expect(find.text('Rs. 12.50'), findsOneWidget);
     expect(find.text('Brand'), findsOneWidget);
     expect(find.byIcon(Icons.star_rounded), findsOneWidget);
     await tester.tap(find.byType(ProductCard));

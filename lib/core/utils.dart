@@ -1,7 +1,21 @@
 import "package:flutter/material.dart";
 
 String formatPrice(num value) {
-  return "\$${value.toStringAsFixed(2)}";
+  final rounded = value.round();
+  if ((value - rounded).abs() < 0.005) {
+    return "Rs. ${_groupThousands(rounded.toString())}";
+  }
+  final parts = value.toStringAsFixed(2).split('.');
+  return "Rs. ${_groupThousands(parts[0])}.${parts[1]}";
+}
+
+String _groupThousands(String digits) {
+  final buffer = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(digits[i]);
+  }
+  return buffer.toString();
 }
 
 String initialsFromName(String name) {

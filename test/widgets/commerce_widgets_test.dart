@@ -36,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Baby Toy'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
-    expect(find.text(r'$25.00'), findsWidgets);
+    expect(find.text('Rs. 25'), findsWidgets);
     expect(find.text('Proceed to checkout'), findsOneWidget);
   });
 

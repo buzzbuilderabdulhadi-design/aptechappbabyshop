@@ -4,8 +4,9 @@ import 'package:babyshophub/core/utils.dart';
 void main() {
   group('utils', () {
     test('formatPrice', () {
-      expect(formatPrice(0), r'$0.00');
-      expect(formatPrice(12.5), r'$12.50');
+      expect(formatPrice(0), 'Rs. 0');
+      expect(formatPrice(12.5), 'Rs. 12.50');
+      expect(formatPrice(2500), 'Rs. 2,500');
     });
 
     test('initialsFromName', () {
